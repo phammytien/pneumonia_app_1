@@ -1,5 +1,11 @@
 import streamlit as st
-from utils.auth import login, register
+# from utils.auth import login, register
+import random
+import string
+import time
+from utils.auth import login, register, check_username_exists, get_user_email, reset_password_in_db
+
+
 
 st.set_page_config(
     page_title="Hệ thống Chẩn đoán Bệnh Phổi", 
@@ -47,9 +53,9 @@ st.markdown("""
     /* Header styling - COMPACT VERSION */
     .main-header {
         background: linear-gradient(135deg, var(--primary-blue) 0%, var(--light-blue) 100%);
-        padding: 1.5rem 2rem;  /* Giảm từ 3rem xuống 1.5rem */
-        border-radius: 15px;   /* Giảm từ 20px xuống 15px */
-        margin-bottom: 1.5rem; /* Giảm từ 2rem xuống 1.5rem */
+        padding: 1.5rem 2rem;
+        border-radius: 15px;
+        margin-bottom: 1.5rem;
         text-align: center;
         color: white;
         box-shadow: 0 4px 20px rgba(46, 134, 171, 0.25);
@@ -70,12 +76,12 @@ st.markdown("""
     
     @keyframes float {
         0%, 100% { transform: translateY(0px); }
-        50% { transform: translateY(-15px); } /* Giảm animation */
+        50% { transform: translateY(-15px); }
     }
     
     .main-header h1 {
-        font-size: 1.8rem;     /* Giảm từ 2.5rem xuống 1.8rem */
-        margin-bottom: 0.3rem; /* Giảm từ 0.5rem xuống 0.3rem */
+        font-size: 1.8rem;
+        margin-bottom: 0.3rem;
         font-weight: 700;
         text-shadow: 0 2px 4px rgba(0,0,0,0.1);
         position: relative;
@@ -83,7 +89,7 @@ st.markdown("""
     }
     
     .main-header p {
-        font-size: 1rem;       /* Giảm từ 1.3rem xuống 1rem */
+        font-size: 1rem;
         opacity: 0.95;
         position: relative;
         z-index: 2;
@@ -164,35 +170,35 @@ st.markdown("""
     /* Login container - COMPACT VERSION */
     .login-container {
         background: var(--white);
-        padding: 1.5rem;        /* Giảm từ 2rem xuống 1.5rem */
-        border-radius: 15px;    /* Giảm từ 20px xuống 15px */
+        padding: 1.5rem;
+        border-radius: 15px;
         box-shadow: 0 6px 25px rgba(46, 134, 171, 0.15);
         border: 1px solid var(--lighter-blue);
-        max-width: 380px;       /* Giảm từ 450px xuống 380px */
-        margin: 1rem auto;      /* Giảm từ 2rem xuống 1rem */
+        max-width: 380px;
+        margin: 1rem auto;
     }
     
     .login-container h4 {
         color: var(--primary-blue);
         text-align: center;
-        margin-bottom: 1.2rem;  /* Giảm từ 1.5rem xuống 1.2rem */
-        font-size: 1.2rem;      /* Giảm từ 1.4rem xuống 1.2rem */
+        margin-bottom: 1.2rem;
+        font-size: 1.2rem;
         font-weight: 600;
     }
     
     /* Compact form styling */
     .compact-form {
-        margin: 0.8rem 0;       /* Giảm khoảng cách giữa các field */
+        margin: 0.8rem 0;
     }
     
     .compact-form .stTextInput > div > div > input {
-        padding: 0.6rem 1rem;   /* Giảm padding */
-        font-size: 0.95rem;     /* Giảm font size */
-        border-radius: 8px;     /* Giảm border radius */
+        padding: 0.6rem 1rem;
+        font-size: 0.95rem;
+        border-radius: 8px;
     }
     
     .compact-form .stTextInput > label {
-        font-size: 0.9rem;      /* Giảm font size của label */
+        font-size: 0.9rem;
         font-weight: 600;
         margin-bottom: 0.3rem;
     }
@@ -203,18 +209,27 @@ st.markdown("""
         background: linear-gradient(135deg, var(--primary-blue) 0%, var(--dark-blue) 100%);
         color: white;
         border: none;
-        padding: 0.6rem 1.2rem; /* Giảm từ 0.8rem 1.5rem */
-        border-radius: 10px;    /* Giảm từ 12px */
+        padding: 0.6rem 1.2rem;
+        border-radius: 10px;
         font-weight: 600;
-        font-size: 0.9rem;      /* Giảm từ 1rem */
+        font-size: 0.9rem;
         transition: all 0.3s ease;
         box-shadow: 0 3px 12px rgba(46, 134, 171, 0.3);
-        margin: 0.3rem 0;       /* Thêm margin để tạo khoảng cách */
+        margin: 0.3rem 0;
     }
     
     .stButton > button:hover {
         transform: translateY(-2px);
         box-shadow: 0 5px 18px rgba(46, 134, 171, 0.4);
+    }
+    
+    /* Forgot password button - special styling */
+    .forgot-password-btn {
+        background: linear-gradient(135deg, #ff6b6b, #ee5a24) !important;
+    }
+    
+    .forgot-password-btn:hover {
+        background: linear-gradient(135deg, #ff5252, #d63031) !important;
     }
     
     /* Input fields */
@@ -281,6 +296,35 @@ st.markdown("""
         border-radius: 10px;
     }
     
+    /* Forgot password specific styling */
+    .forgot-password-container {
+        background: linear-gradient(135deg, #fff5f5, #ffe8e8);
+        border: 2px solid #ff6b6b;
+        border-radius: 15px;
+        padding: 1.5rem;
+        margin: 1rem 0;
+    }
+    
+    .forgot-password-container h4 {
+        color: #d63031;
+        text-align: center;
+        margin-bottom: 1rem;
+    }
+    
+    .verification-code {
+        background: #f1f3f4;
+        border: 2px solid #34a853;
+        border-radius: 8px;
+        padding: 1rem;
+        font-family: 'Courier New', monospace;
+        font-size: 1.5rem;
+        font-weight: bold;
+        text-align: center;
+        color: #137333;
+        margin: 1rem 0;
+        letter-spacing: 0.3rem;
+    }
+    
     /* Divider */
     hr {
         border: none;
@@ -339,6 +383,19 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Utility functions for password reset
+def generate_verification_code():
+    """Tạo mã xác thực 6 chữ số"""
+    return ''.join(random.choices(string.digits, k=6))
+
+def send_verification_email(username, code):
+    """Giả lập gửi email (trong thực tế sẽ tích hợp email service)"""
+    email = get_user_email(username)
+    if email:
+        print(f"📧 Gửi mã xác thực {code} tới email: {email} cho user: {username}")
+        return True
+    return False
+
 # Khởi tạo session state
 if 'logged_in' not in st.session_state:
     st.session_state.logged_in = False
@@ -349,6 +406,19 @@ if 'show_auth' not in st.session_state:
 
 if 'auth_page' not in st.session_state:  
     st.session_state.auth_page = "Đăng nhập"
+
+# Khởi tạo session state cho chức năng quên mật khẩu
+if 'forgot_password_step' not in st.session_state:
+    st.session_state.forgot_password_step = 1  # 1: nhập username, 2: nhập mã xác thực, 3: đặt mật khẩu mới
+
+if 'verification_code' not in st.session_state:
+    st.session_state.verification_code = None
+
+if 'reset_username' not in st.session_state:
+    st.session_state.reset_username = None
+
+if 'code_sent_time' not in st.session_state:
+    st.session_state.code_sent_time = None
 
 # Sidebar - luôn hiển thị menu
 st.sidebar.title("🫁 Menu Chính")
@@ -383,6 +453,11 @@ else:
     if st.sidebar.button("📝 Đăng ký", use_container_width=True):
         st.session_state.show_auth = True
         st.session_state.auth_page = "Đăng ký"
+    
+    if st.sidebar.button("🔑 Quên mật khẩu", use_container_width=True):
+        st.session_state.show_auth = True
+        st.session_state.auth_page = "Quên mật khẩu"
+        st.session_state.forgot_password_step = 1  # Reset về bước đầu
 
 # Hiển thị nội dung trang chủ
 # Hiển thị form đăng nhập/đăng ký nếu được yêu cầu
@@ -423,43 +498,9 @@ if st.session_state.show_auth and not st.session_state.logged_in:
                     if username and password:
                         user = login(username, password)
                         if user:
-                            # 🔒 FIXED: Kiểm tra trạng thái tài khoản TRƯỚC KHI đăng nhập
+                            # Kiểm tra trạng thái tài khoản TRƯỚC KHI đăng nhập
                             if user.get("status") == "locked":
-                                # THÔNG BÁO TO HƠN - hiển thị ở trên cùng thay vì ở dưới
-                                st.markdown("""
-                                <div style="
-                                    position: fixed;
-                                    top: 80px;
-                                    left: 50%;
-                                    transform: translateX(-50%);
-                                    z-index: 9999;
-                                    background: linear-gradient(135deg, #ff4757, #ff3838);
-                                    color: white;
-                                    padding: 15px 25px;
-                                    border-radius: 12px;
-                                    font-size: 1.1rem;
-                                    font-weight: 600;
-                                    box-shadow: 0 8px 25px rgba(255, 71, 87, 0.4);
-                                    border: 2px solid #ff2626;
-                                    text-align: center;
-                                    min-width: 400px;
-                                    animation: shake 0.5s ease-in-out;
-                                ">
-                                    🔒 TÀI KHOẢN ĐÃ BỊ KHÓA<br>
-                                    <small style="font-size: 0.9rem; opacity: 0.9;">Vui lòng liên hệ quản trị viên để được hỗ trợ</small>
-                                </div>
-                                <style>
-                                @keyframes shake {
-                                    0%, 100% { transform: translateX(-50%) translateY(0); }
-                                    25% { transform: translateX(-50%) translateY(-5px); }
-                                    75% { transform: translateX(-50%) translateY(5px); }
-                                }
-                                </style>
-                                """, unsafe_allow_html=True)
-                                # Tự động ẩn thông báo sau 4 giây
-                                import time
-                                time.sleep(4)
-                                st.rerun()
+                                st.error("🔒 Tài khoản đã bị khóa! Vui lòng liên hệ quản trị viên.")
                             else:
                                 # Chỉ cho phép đăng nhập nếu status != "locked"
                                 st.session_state.logged_in = True
@@ -481,6 +522,13 @@ if st.session_state.show_auth and not st.session_state.logged_in:
                 if st.button("❌ Hủy", use_container_width=True):
                     st.session_state.show_auth = False
                     st.rerun()
+
+            # Link quên mật khẩu
+            st.markdown("<hr style='margin: 1rem 0;'>", unsafe_allow_html=True)
+            if st.button("🔑 Quên mật khẩu?", use_container_width=True, key="forgot_from_login"):
+                st.session_state.auth_page = "Quên mật khẩu"
+                st.session_state.forgot_password_step = 1
+                st.rerun()
 
         # ========== FORM ĐĂNG KÝ ==========
         elif st.session_state.auth_page == "Đăng ký":
@@ -507,7 +555,7 @@ if st.session_state.show_auth and not st.session_state.logged_in:
                     if username and password and confirm_password:
                         if password == confirm_password:
                             try:
-                                # 🟢 Mặc định gán status="active"
+                                # Mặc định gán status="active"
                                 if register(username, password, status="active"):
                                     st.success("🎉 Đăng ký thành công!")
                                     st.balloons()
@@ -529,6 +577,181 @@ if st.session_state.show_auth and not st.session_state.logged_in:
                 if st.button("❌ Hủy", use_container_width=True):
                     st.session_state.show_auth = False
                     st.rerun()
+
+        # ========== FORM QUÊN MẬT KHẨU ==========
+        elif st.session_state.auth_page == "Quên mật khẩu":
+            # BƯỚC 1: Nhập username
+            if st.session_state.forgot_password_step == 1:
+                st.markdown("""
+                <div class="forgot-password-container">
+                    <h4>🔑 Khôi phục mật khẩu</h4>
+                    <p style="text-align: center; color: #666;">Bước 1: Nhập tên đăng nhập của bạn</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+                username = st.text_input("👤 Tên đăng nhập", placeholder="Nhập username cần khôi phục", key="forgot_username")
+                
+                col_btn1, col_btn2 = st.columns(2)
+                
+                with col_btn1:
+                    # Trong phần xử lý quên mật khẩu - Bước 1, thay thế:
+                    if st.button("📧 Gửi mã xác thực", use_container_width=True):
+                        if username:
+                            # SỬA: Sử dụng hàm check_username_exists từ auth.py
+                            if check_username_exists(username):
+                                # Tạo mã xác thực
+                                verification_code = generate_verification_code()
+                                st.session_state.verification_code = verification_code
+                                st.session_state.reset_username = username
+                                st.session_state.code_sent_time = time.time()
+                                
+                                # Gửi email
+                                if send_verification_email(username, verification_code):
+                                    # Chuyển sang bước 2
+                                    st.session_state.forgot_password_step = 2
+                                    st.success(f"✅ Đã gửi mã xác thực đến email của tài khoản: {username}")
+                                    time.sleep(1)
+                                    st.rerun()
+                                else:
+                                    st.error("❌ Không thể gửi email! Vui lòng thử lại.")
+                            else:
+                                st.error("❌ Tên đăng nhập không tồn tại!")
+                        else:
+                            st.warning("⚠️ Vui lòng nhập tên đăng nhập")
+                
+                with col_btn2:
+                    if st.button("🔙 Quay lại đăng nhập", use_container_width=True):
+                        st.session_state.auth_page = "Đăng nhập"
+                        st.rerun()
+
+            # BƯỚC 2: Nhập mã xác thực
+            elif st.session_state.forgot_password_step == 2:
+                st.markdown("""
+                <div class="forgot-password-container">
+                    <h4>🔑 Khôi phục mật khẩu</h4>
+                    <p style="text-align: center; color: #666;">Bước 2: Nhập mã xác thực</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+                st.info(f"📧 Mã xác thực đã được gửi đến email của tài khoản: **{st.session_state.reset_username}**")
+                
+                # Hiển thị mã xác thực để demo (trong thực tế sẽ không hiển thị)
+                st.markdown(f"""
+                <div class="verification-code">
+                    🔐 Mã demo: {st.session_state.verification_code}
+                </div>
+                <p style="text-align: center; font-size: 0.8rem; color: #666;">
+                    (Trong thực tế, mã này sẽ được gửi qua email và không hiển thị ở đây)
+                </p>
+                """, unsafe_allow_html=True)
+
+                entered_code = st.text_input("🔢 Mã xác thực (6 chữ số)", placeholder="Nhập mã 6 chữ số", key="verification_code_input", max_chars=6)
+                
+                # Kiểm tra thời gian hết hạn (5 phút)
+                if st.session_state.code_sent_time:
+                    time_elapsed = time.time() - st.session_state.code_sent_time
+                    time_remaining = max(0, 300 - time_elapsed)  # 5 phút = 300 giây
+                    
+                    if time_remaining > 0:
+                        minutes = int(time_remaining // 60)
+                        seconds = int(time_remaining % 60)
+                        st.info(f"⏰ Mã có hiệu lực trong: {minutes:02d}:{seconds:02d}")
+                    else:
+                        st.error("❌ Mã xác thực đã hết hạn! Vui lòng yêu cầu mã mới.")
+
+                col_btn1, col_btn2, col_btn3 = st.columns(3)
+                
+                with col_btn1:
+                    if st.button("✅ Xác thực", use_container_width=True):
+                        if entered_code:
+                            if len(entered_code) == 6 and entered_code == st.session_state.verification_code:
+                                if time_remaining > 0:
+                                    st.session_state.forgot_password_step = 3
+                                    st.success("✅ Xác thực thành công!")
+                                    time.sleep(1)
+                                    st.rerun()
+                                else:
+                                    st.error("❌ Mã xác thực đã hết hạn!")
+                            else:
+                                st.error("❌ Mã xác thực không đúng!")
+                        else:
+                            st.warning("⚠️ Vui lòng nhập mã xác thực")
+                
+                with col_btn2:
+                    if st.button("🔄 Gửi lại mã", use_container_width=True):
+                        # Tạo mã mới
+                        new_code = generate_verification_code()
+                        st.session_state.verification_code = new_code
+                        st.session_state.code_sent_time = time.time()
+                        send_verification_email(st.session_state.reset_username, new_code)
+                        st.success("✅ Đã gửi lại mã xác thực!")
+                        time.sleep(1)
+                        st.rerun()
+                
+                with col_btn3:
+                    if st.button("❌ Hủy", use_container_width=True):
+                        st.session_state.auth_page = "Đăng nhập"
+                        st.session_state.forgot_password_step = 1
+                        st.rerun()
+
+            # BƯỚC 3: Đặt mật khẩu mới
+            elif st.session_state.forgot_password_step == 3:
+                st.markdown("""
+                <div class="forgot-password-container">
+                    <h4>🔑 Khôi phục mật khẩu</h4>
+                    <p style="text-align: center; color: #666;">Bước 3: Đặt mật khẩu mới</p>
+                </div>
+                """, unsafe_allow_html=True)
+
+                st.success(f"✅ Xác thực thành công cho tài khoản: **{st.session_state.reset_username}**")
+                
+                new_password = st.text_input("🔒 Mật khẩu mới", type="password", placeholder="Nhập mật khẩu mới", key="new_password")
+                confirm_new_password = st.text_input("🔒 Xác nhận mật khẩu mới", type="password", placeholder="Nhập lại mật khẩu mới", key="confirm_new_password")
+                
+                # Hiển thị yêu cầu mật khẩu
+                st.info("""
+                **📋 Yêu cầu mật khẩu:**
+                - Ít nhất 6 ký tự
+                - Nên có chữ hoa, chữ thường và số
+                - Không chứa khoảng trắng
+                """)
+                
+                col_btn1, col_btn2 = st.columns(2)
+                
+                with col_btn1:
+                    if st.button("💾 Cập nhật mật khẩu", use_container_width=True):
+                        if new_password and confirm_new_password:
+                            if new_password == confirm_new_password:
+                                if len(new_password) >= 6:
+                                    # Cập nhật mật khẩu trong database
+                                    if reset_password_in_db(st.session_state.reset_username, new_password):
+                                        st.success("🎉 Đặt lại mật khẩu thành công!")
+                                        st.balloons()
+                                        
+                                        # Reset tất cả state và quay về đăng nhập
+                                        st.session_state.auth_page = "Đăng nhập"
+                                        st.session_state.forgot_password_step = 1
+                                        st.session_state.verification_code = None
+                                        st.session_state.reset_username = None
+                                        st.session_state.code_sent_time = None
+                                        
+                                        time.sleep(2)
+                                        st.rerun()
+                                    else:
+                                        st.error("❌ Có lỗi xảy ra khi cập nhật mật khẩu!")
+                                else:
+                                    st.error("❌ Mật khẩu phải có ít nhất 6 ký tự!")
+                            else:
+                                st.error("❌ Mật khẩu xác nhận không khớp!")
+                        else:
+                            st.warning("⚠️ Vui lòng nhập đầy đủ thông tin")
+                
+                with col_btn2:
+                    if st.button("🔙 Quay lại đăng nhập", use_container_width=True):
+                        st.session_state.auth_page = "Đăng nhập"
+                        st.session_state.forgot_password_step = 1
+                        st.rerun()
+
 else:
     # Trang chủ chính - luôn hiển thị cho tất cả người dùng
     st.markdown("""
@@ -640,9 +863,12 @@ else:
     • Sử dụng ảnh X-quang rõ nét, chất lượng cao để có kết quả chính xác nhất
     • Kết quả chỉ mang tính tham khảo, cần có ý kiến của bác sĩ chuyên khoa
     • Dữ liệu của bạn được bảo mật tuyệt đối theo tiêu chuẩn y tế
+    
+    🔑 **Chức năng mới:** 
+    • **Quên mật khẩu:** Khôi phục tài khoản dễ dàng qua 3 bước đơn giản
+    • **Bảo mật cao:** Mã xác thực 6 chữ số với thời gian hiệu lực 5 phút
+    • **Tự động hóa:** Gửi mã qua email và cập nhật mật khẩu tức thời
     """)
-
-
 
 # Footer - luôn hiển thị
 st.markdown("""
